@@ -90,7 +90,7 @@ textarea{min-height:90px;resize:vertical}
 
 <script>
 /* ---------- Stockage dans la tablette (IndexedDB), sans réseau ---------- */
-window.PHOTOS={};var LOCAL_memoire=false;
+window.PHOTOS={};var LOCAL_memoire=false;function NOMFICH(){const d=new Date(),p=n=>String(n).padStart(2,"0");return "releves-audit-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"-"+p(d.getHours())+"h"+p(d.getMinutes())+".json"}
 window.LOCAL=(function(){
   let dbp=null;const listeners=[];
   function open(){if(dbp)return dbp;dbp=new Promise((ok,ko)=>{const r=indexedDB.open("releve-audit-hors-ligne",1);r.onupgradeneeded=()=>{r.result.createObjectStore("audits");r.result.createObjectStore("photos")};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});return dbp}
@@ -534,16 +534,17 @@ function showList(){
   add.addEventListener("click",newAudit);
   view.append(el("div",{class:"row",style:"justify-content:space-between;margin-top:16px"},el("h2",{text:"Mes audits"}),db?add:null));
   if(!db){view.append(el("div",{class:"card empty"},el("p",{id:"dbmsg",text:"Ouverture…"}),el("p",{class:"small muted",text:"Version hors ligne : tout reste dans cette tablette."})));return}
+  const info=el("p",{class:"small",style:"margin:8px 0 0;color:var(--ok);font-weight:600"});
   const exp=el("button",{type:"button",class:"btn"},"⬇ Exporter les relevés");
-  exp.addEventListener("click",async()=>{const data=await LOCAL.exportAll();const blob=new Blob([JSON.stringify(data)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="releves-audit-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove()});
+  exp.addEventListener("click",async()=>{const data=await LOCAL.exportAll();const blob=new Blob([JSON.stringify(data)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=NOMFICH();document.body.append(a);a.click();a.remove();const np=Object.keys(data.photos||{}).length;info.textContent="✔ Fichier créé : "+a.download+" ("+Object.keys(data.audits).length+" audit(s), "+np+" photo(s)). Il est dans Téléchargements, tout en haut."});
   const send=el("button",{type:"button",class:"btn primary"},"✉ Envoyer à l'agent");
-  send.addEventListener("click",async()=>{const data=await LOCAL.exportAll();const name="releves-audit-"+new Date().toISOString().slice(0,10)+".json";const file=new File([JSON.stringify(data)],name,{type:"application/json"});
+  send.addEventListener("click",async()=>{const data=await LOCAL.exportAll();const name=NOMFICH();const file=new File([JSON.stringify(data)],name,{type:"application/json"});
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"Relevés audit",text:"Relevés audit pour l'agent – à envoyer à diagexpert78@gmail.com"});return}}catch(e){if(e&&e.name==="AbortError")return}
     const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();});
   const impIn=el("input",{type:"file",accept:".json,application/json",hidden:true});
   impIn.addEventListener("change",async()=>{const f=impIn.files[0];if(!f)return;try{await LOCAL.importAll(JSON.parse(await f.text()))}catch(e){}impIn.value=""});
   const imp=el("button",{type:"button",class:"btn"},"⬆ Importer");imp.addEventListener("click",()=>impIn.click());
-  view.append(el("div",{class:"card",style:"margin-top:12px"},el("p",{class:"small muted",style:"margin:0 0 8px",text:(LOCAL_memoire?"⚠ Ce navigateur ne permet pas de garder les données : elles seront perdues en fermant la page. Exportez avant de fermer, ou ouvrez le fichier avec Chrome. ":"")+"Version hors ligne : les relevés restent dans cette tablette. Après la visite, avec du réseau : touchez « Envoyer à l'agent », choisissez Gmail et envoyez à diagexpert78@gmail.com."}),el("div",{class:"row"},send,exp,imp,impIn)));
+  view.append(el("div",{class:"card",style:"margin-top:12px"},el("p",{class:"small muted",style:"margin:0 0 8px",text:(LOCAL_memoire?"⚠ Ce navigateur ne permet pas de garder les données : elles seront perdues en fermant la page. Exportez avant de fermer, ou ouvrez le fichier avec Chrome. ":"")+"Version hors ligne : les relevés restent dans cette tablette. Après la visite, avec du réseau : touchez « Envoyer à l'agent », choisissez Gmail et envoyez à diagexpert78@gmail.com."}),el("div",{class:"row"},send,exp,imp,impIn),info));
   const list=el("div",{class:"list"});
   if(!audits.length){list.append(el("div",{class:"card empty"},el("h3",{text:"Aucun audit pour l'instant"}),el("p",{class:"muted",text:"Touchez « + Nouvel audit » en arrivant chez le client. Les étapes vous guident : dossier, documents, murs, fenêtres, chauffage… avec les photos."})))}
   for(const a of audits){
